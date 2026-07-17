@@ -10,3 +10,4 @@ data/
 logs/
 
 .DS_Store
+CLOUD_SECRETS_TO_PASTE.toml

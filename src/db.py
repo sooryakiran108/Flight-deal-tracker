@@ -93,7 +93,10 @@ def _latest_checked_at(conn, route_name: str, leg: str = "outbound"):
 
 def latest_calendar(route_name: str, leg: str = "outbound"):
     """Every fare from the most recent fetch for this route/leg, sorted by
-    departure date — this is the full price-per-day picture for the period."""
+    departure date — this is the full price-per-day picture for the period.
+    Deduplicated by departure_date (cheapest wins) in case two fetches ever
+    land in the same checked_at second, e.g. concurrent page loads racing
+    the auto-refresh."""
     conn = get_conn()
     latest = _latest_checked_at(conn, route_name, leg)
     if not latest:
@@ -102,10 +105,12 @@ def latest_calendar(route_name: str, leg: str = "outbound"):
     rows = conn.execute(
         """SELECT * FROM price_checks
            WHERE route_name = ? AND leg = ? AND checked_at = ?
-           ORDER BY departure_date ASC""",
+           ORDER BY departure_date ASC, price ASC""",
         (route_name, leg, latest),
     ).fetchall()
     conn.close()
+    rows = list({r["departure_date"]: r for r in reversed(rows)}.values())
+    rows.sort(key=lambda r: r["departure_date"])
     return [dict(r) for r in rows]
 
 
